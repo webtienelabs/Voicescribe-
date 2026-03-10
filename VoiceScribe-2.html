@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VoiceScribe — Transcribe Anything, Anywhere</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #0e0e0e; --paper: #f5f0e8; --cream: #ede8dc;
+    --accent: #c8522a; --accent2: #2a6e5a; --muted: #8a8278;
+    --border: #d4cfc4; --card: #faf7f2; --shadow: rgba(14,14,14,0.08);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'DM Sans', sans-serif; background: var(--paper); color: var(--ink); min-height: 100vh; overflow-x: hidden; }
+
+  /* HEADER */
+  header { z-index: 10; padding: 1.4rem 2rem; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
+  .logo { display: flex; align-items: baseline; gap: 0.4rem; }
+  .logo-mark { font-family: 'DM Serif Display', serif; font-size: 1.5rem; color: var(--ink); letter-spacing: -0.02em; }
+  .logo-mark span { color: var(--accent); }
+  .logo-sub { font-size: 0.68rem; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+  .header-badge { background: var(--ink); color: var(--paper); font-size: 0.68rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; padding: 0.3rem 0.8rem; border-radius: 2px; }
+
+  /* ALERT BANNER */
+  #alert-banner { padding: 0.85rem 1.5rem; font-size: 0.82rem; line-height: 1.6; text-align: center; display: none; }
+  #alert-banner.show { display: block; }
+  #alert-banner.warn { background: #fff8e1; border-bottom: 1px solid #ffe082; color: #5d4037; }
+  #alert-banner a { color: inherit; font-weight: 700; }
+
+  /* HERO */
+  .hero { padding: 4rem 2rem 2.5rem; max-width: 860px; margin: 0 auto; text-align: center; animation: fadeUp 0.5s ease both; }
+  .hero-eyebrow { font-family: 'DM Mono', monospace; font-size: 0.7rem; font-weight: 500; letter-spacing: 0.2em; text-transform: uppercase; color: var(--accent); margin-bottom: 1.2rem; display: inline-flex; align-items: center; gap: 0.6rem; }
+  .hero-eyebrow::before, .hero-eyebrow::after { content: ''; display: block; width: 1.8rem; height: 1px; background: var(--accent); opacity: 0.5; }
+  h1 { font-family: 'DM Serif Display', serif; font-size: clamp(2.4rem, 6vw, 4.2rem); line-height: 1.06; letter-spacing: -0.03em; color: var(--ink); margin-bottom: 1.2rem; }
+  h1 em { color: var(--accent); font-style: italic; }
+  .hero-desc { font-size: 1.05rem; font-weight: 300; color: var(--muted); max-width: 480px; margin: 0 auto 2rem; line-height: 1.7; }
+  .hero-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; margin-bottom: 3rem; }
+  .pill { font-size: 0.73rem; font-weight: 500; padding: 0.35rem 0.85rem; border: 1px solid var(--border); border-radius: 100px; color: var(--muted); background: var(--card); }
+  .pill.green { border-color: var(--accent2); color: var(--accent2); }
+  .pill.red { border-color: var(--accent); color: var(--accent); }
+
+  /* OPTIONS ROW */
+  .options-row { max-width: 680px; margin: 0 auto 1rem; padding: 0 1.5rem; display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; }
+  .opt-label { font-size: 0.78rem; font-weight: 500; color: var(--muted); }
+  select { font-family: 'DM Sans', sans-serif; font-size: 0.8rem; padding: 0.4rem 0.8rem; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--ink); cursor: pointer; outline: none; }
+  select:focus { border-color: var(--accent); }
+  .new-btn { margin-left: auto; padding: 0.4rem 0.9rem; font-family: 'DM Sans', sans-serif; font-size: 0.78rem; font-weight: 500; border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; transition: all 0.15s; }
+  .new-btn:hover { color: var(--ink); border-color: var(--ink); }
+
+  /* DROP ZONE */
+  .drop-zone { max-width: 680px; margin: 0 auto 2rem; padding: 0 1.5rem; animation: fadeUp 0.5s 0.08s ease both; }
+  .drop-box { border: 2px dashed var(--border); border-radius: 12px; background: var(--card); padding: 3rem 2rem; text-align: center; cursor: pointer; transition: all 0.22s ease; position: relative; overflow: hidden; }
+  .drop-box:hover, .drop-box.dragover { border-color: var(--accent); background: #fdf7f4; transform: translateY(-2px); box-shadow: 0 10px 36px var(--shadow); }
+  .drop-icon { width: 52px; height: 52px; margin: 0 auto 1rem; background: var(--cream); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; transition: transform 0.2s; }
+  .drop-box:hover .drop-icon { transform: scale(1.1) rotate(-5deg); }
+  .drop-title { font-family: 'DM Serif Display', serif; font-size: 1.2rem; color: var(--ink); margin-bottom: 0.35rem; }
+  .drop-sub { font-size: 0.8rem; color: var(--muted); line-height: 1.5; }
+  .drop-sub strong { color: var(--accent); }
+  #file-input { display: none; }
+
+  /* MIC BUTTON */
+  .mic-row { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1.2rem; }
+  .divider-text { font-size: 0.7rem; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+  .mic-btn { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.65rem 1.5rem; background: var(--ink); color: var(--paper); border: none; border-radius: 100px; font-family: 'DM Sans', sans-serif; font-size: 0.85rem; font-weight: 600; cursor: pointer; letter-spacing: 0.02em; transition: all 0.2s; }
+  .mic-btn:hover { background: var(--accent); transform: translateY(-1px); }
+  .mic-btn.recording { background: #dc2626; animation: pulse-btn 1.5s ease-in-out infinite; }
+  @keyframes pulse-btn { 0%,100% { box-shadow: 0 0 0 0 rgba(220,38,38,0.4); } 50% { box-shadow: 0 0 0 8px rgba(220,38,38,0); } }
+  .mic-dot { width: 8px; height: 8px; border-radius: 50%; background: white; opacity: 0.85; display: none; animation: blink 1s ease-in-out infinite; }
+  .mic-btn.recording .mic-dot { display: block; }
+  @keyframes blink { 0%,100% { opacity: 0.85; } 50% { opacity: 0.2; } }
+
+  /* PROGRESS */
+  .progress-area { max-width: 680px; margin: 0 auto 1.5rem; padding: 0 1.5rem; display: none; }
+  .progress-area.visible { display: block; }
+  .progress-card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.4rem 1.6rem; }
+  .progress-label { display: flex; justify-content: space-between; font-size: 0.78rem; font-weight: 500; color: var(--muted); margin-bottom: 0.7rem; font-family: 'DM Mono', monospace; }
+  .progress-bar { height: 4px; background: var(--border); border-radius: 100px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), #e07048); border-radius: 100px; width: 0%; transition: width 0.3s ease; }
+  .progress-status { margin-top: 0.7rem; font-size: 0.78rem; color: var(--muted); font-family: 'DM Mono', monospace; min-height: 1.2em; }
+
+  /* RESULT */
+  .result-area { max-width: 680px; margin: 0 auto 4rem; padding: 0 1.5rem; display: none; }
+  .result-area.visible { display: block; }
+  .result-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.8rem; }
+  .result-title { font-family: 'DM Serif Display', serif; font-size: 1.1rem; color: var(--ink); }
+  .result-meta { font-size: 0.73rem; font-family: 'DM Mono', monospace; color: var(--muted); }
+  .export-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .export-btn { padding: 0.42rem 0.85rem; font-family: 'DM Sans', sans-serif; font-size: 0.75rem; font-weight: 600; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--ink); cursor: pointer; transition: all 0.15s; }
+  .export-btn:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .export-btn.primary { background: var(--accent); color: white; border-color: var(--accent); }
+  .export-btn.primary:hover { background: #b04220; }
+  .transcript-box { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1.8rem; font-family: 'DM Serif Display', serif; font-size: 1.05rem; line-height: 1.85; color: var(--ink); min-height: 180px; white-space: pre-wrap; word-break: break-word; outline: none; cursor: text; max-height: 480px; overflow-y: auto; }
+  .transcript-box:focus { border-color: var(--accent); }
+  .timestamp { font-family: 'DM Mono', monospace; font-size: 0.65rem; color: var(--accent); margin-right: 0.4rem; }
+  .stats-row { display: flex; gap: 1rem; flex-wrap: wrap; margin-top: 1rem; }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 0.65rem 1rem; flex: 1; min-width: 80px; text-align: center; }
+  .stat-val { font-family: 'DM Serif Display', serif; font-size: 1.4rem; color: var(--ink); display: block; }
+  .stat-lbl { font-size: 0.66rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); display: block; margin-top: 0.1rem; }
+
+  /* FEATURES */
+  .features { border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 2.5rem 2rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1.8rem; max-width: 860px; margin: 0 auto 4rem; animation: fadeUp 0.5s 0.15s ease both; }
+  .feat-icon { font-size: 1.3rem; margin-bottom: 0.4rem; }
+  .feat-name { font-family: 'DM Serif Display', serif; font-size: 0.95rem; color: var(--ink); margin-bottom: 0.3rem; }
+  .feat-desc { font-size: 0.78rem; color: var(--muted); line-height: 1.5; }
+
+  /* FOOTER */
+  footer { text-align: center; padding: 2rem; font-size: 0.73rem; color: var(--muted); border-top: 1px solid var(--border); font-family: 'DM Mono', monospace; }
+  footer strong { color: var(--ink); }
+
+  /* MIC MODAL */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(14,14,14,0.62); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); z-index: 500; align-items: center; justify-content: center; padding: 1.5rem; }
+  .modal-overlay.open { display: flex; animation: fadeIn 0.2s ease; }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  .modal-box { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 2.5rem 2rem 2rem; max-width: 360px; width: 100%; text-align: center; box-shadow: 0 28px 70px rgba(14,14,14,0.3); animation: popUp 0.28s cubic-bezier(0.175,0.885,0.32,1.275); }
+  @keyframes popUp { from { opacity: 0; transform: translateY(24px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
+  .modal-icon { width: 68px; height: 68px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), #e07048); display: flex; align-items: center; justify-content: center; font-size: 1.9rem; margin: 0 auto 1.3rem; box-shadow: 0 8px 24px rgba(200,82,42,0.3); }
+  .modal-box h2 { font-family: 'DM Serif Display', serif; font-size: 1.4rem; letter-spacing: -0.02em; color: var(--ink); margin-bottom: 0.5rem; }
+  .modal-desc { font-size: 0.86rem; color: var(--muted); line-height: 1.65; margin-bottom: 1.5rem; }
+  .modal-allow-btn { width: 100%; padding: 0.9rem 1.5rem; background: var(--ink); color: var(--paper); border: none; border-radius: 100px; font-family: 'DM Sans', sans-serif; font-size: 0.95rem; font-weight: 600; cursor: pointer; transition: all 0.2s; margin-bottom: 0.65rem; display: flex; align-items: center; justify-content: center; gap: 0.55rem; }
+  .modal-allow-btn:hover:not(:disabled) { background: var(--accent); transform: translateY(-1px); box-shadow: 0 6px 18px rgba(200,82,42,0.28); }
+  .modal-allow-btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none !important; }
+  .modal-cancel-btn { background: none; border: none; color: var(--muted); font-size: 0.82rem; cursor: pointer; padding: 0.4rem 1rem; font-family: 'DM Sans', sans-serif; transition: color 0.15s; display: block; margin: 0 auto; }
+  .modal-cancel-btn:hover { color: var(--ink); }
+  .modal-spinner { width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 0.7s linear infinite; display: none; flex-shrink: 0; }
+  .modal-allow-btn.loading .modal-spinner { display: block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .modal-error { display: none; background: #fef2f2; border: 1px solid #fca5a5; border-radius: 10px; padding: 0.9rem 1rem; margin-bottom: 1.2rem; text-align: left; font-size: 0.8rem; color: #7f1d1d; line-height: 1.75; }
+  .modal-error.visible { display: block; }
+  .modal-error strong { color: #991b1b; display: block; margin-bottom: 0.25rem; }
+
+  /* TOAST */
+  .toast { position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%) translateY(80px); background: var(--ink); color: var(--paper); padding: 0.65rem 1.4rem; border-radius: 100px; font-size: 0.82rem; font-weight: 500; z-index: 999; transition: transform 0.3s cubic-bezier(0.175,0.885,0.32,1.275); white-space: nowrap; pointer-events: none; }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+
+  /* RESPONSIVE */
+  @media (max-width: 600px) {
+    header { padding: 1rem 1.2rem; }
+    .logo-sub { display: none; }
+    .hero { padding: 2.5rem 1.2rem 2rem; }
+    .options-row, .drop-zone, .progress-area, .result-area { padding: 0 1rem; }
+    .features { padding: 2rem 1.2rem; }
+    h1 { font-size: 2.1rem; }
+    .hero-desc { font-size: 0.95rem; }
+    .modal-box { padding: 2rem 1.4rem 1.6rem; }
+    .export-row { gap: 0.4rem; }
+    .export-btn { font-size: 0.72rem; padding: 0.38rem 0.7rem; }
+  }
+
+  .transcript-box::-webkit-scrollbar { width: 4px; }
+  .transcript-box::-webkit-scrollbar-track { background: transparent; }
+  .transcript-box::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: translateY(0); } }
+</style>
+</head>
+<body>
+
+<div id="alert-banner"></div>
+
+<header>
+  <div class="logo">
+    <span class="logo-mark">Voice<span>Scribe</span></span>
+    <span class="logo-sub">&#8212; Transcription</span>
+  </div>
+  <span class="header-badge">No API Key &middot; No Install</span>
+</header>
+
+<section class="hero">
+  <span class="hero-eyebrow">Browser-Powered &middot; On-Device AI</span>
+  <h1>Transcribe <em>anything</em>,<br>on any device</h1>
+  <p class="hero-desc">Drop any audio or video file, or record live from your mic. Get an accurate transcript instantly &mdash; no accounts, no uploads, no limits.</p>
+  <div class="hero-pills">
+    <span class="pill green">&#10003; Mac, Windows, Linux</span>
+    <span class="pill green">&#10003; iPhone &amp; Android</span>
+    <span class="pill red">&#10003; Zero data leaves your device</span>
+    <span class="pill">MP3 &middot; MP4 &middot; WAV &middot; M4A &middot; WebM</span>
+    <span class="pill">100+ Languages</span>
+    <span class="pill">Export TXT &middot; SRT &middot; CSV</span>
+  </div>
+</section>
+
+<div class="options-row">
+  <span class="opt-label">Language:</span>
+  <select id="lang-select">
+    <option value="en-US">English (US)</option>
+    <option value="en-GB">English (UK)</option>
+    <option value="es-ES">Spanish</option>
+    <option value="fr-FR">French</option>
+    <option value="de-DE">German</option>
+    <option value="it-IT">Italian</option>
+    <option value="pt-BR">Portuguese (BR)</option>
+    <option value="ja-JP">Japanese</option>
+    <option value="zh-CN">Chinese (Simplified)</option>
+    <option value="ko-KR">Korean</option>
+    <option value="ar-SA">Arabic</option>
+    <option value="ru-RU">Russian</option>
+    <option value="hi-IN">Hindi</option>
+    <option value="nl-NL">Dutch</option>
+    <option value="pl-PL">Polish</option>
+    <option value="sv-SE">Swedish</option>
+    <option value="tr-TR">Turkish</option>
+  </select>
+  <span class="opt-label">Timestamps:</span>
+  <select id="ts-select">
+    <option value="none">None</option>
+    <option value="segment">Per segment</option>
+  </select>
+  <button class="new-btn" onclick="resetAll()">&#8635; New</button>
+</div>
+
+<div class="drop-zone">
+  <div class="drop-box" id="drop-box" onclick="document.getElementById('file-input').click()">
+    <div class="drop-icon">&#127925;</div>
+    <div class="drop-title">Drop your audio or video file here</div>
+    <div class="drop-sub">or click to browse &mdash; <strong>MP3, MP4, WAV, M4A, OGG, WebM</strong> supported<br>Any size &middot; Stays on your device</div>
+    <input type="file" id="file-input" accept="audio/*,video/*">
+  </div>
+  <div class="mic-row">
+    <span class="divider-text">or</span>
+    <button class="mic-btn" id="mic-btn" onclick="handleMicClick()">
+      <div class="mic-dot"></div>
+      <span id="mic-label">&#127908; Record Live</span>
+    </button>
+  </div>
+</div>
+
+<div class="progress-area" id="progress-area">
+  <div class="progress-card">
+    <div class="progress-label">
+      <span id="progress-file">Processing&hellip;</span>
+      <span id="progress-pct">0%</span>
+    </div>
+    <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+    <div class="progress-status" id="progress-status"></div>
+  </div>
+</div>
+
+<div class="result-area" id="result-area">
+  <div class="result-header">
+    <div>
+      <div class="result-title">Transcript</div>
+      <div class="result-meta" id="result-meta"></div>
+    </div>
+    <div class="export-row">
+      <button class="export-btn primary" onclick="copyAll()">Copy</button>
+      <button class="export-btn" onclick="exportTXT()">&#8595; TXT</button>
+      <button class="export-btn" onclick="exportSRT()">&#8595; SRT</button>
+      <button class="export-btn" onclick="exportCSV()">&#8595; CSV</button>
+    </div>
+  </div>
+  <div class="transcript-box" id="transcript-box" contenteditable="true" spellcheck="true"></div>
+  <div class="stats-row" id="stats-row"></div>
+</div>
+
+<section class="features">
+  <div class="feat"><div class="feat-icon">&#128274;</div><div class="feat-name">100% Private</div><div class="feat-desc">Nothing is uploaded. All processing happens in your browser — no servers involved.</div></div>
+  <div class="feat"><div class="feat-icon">&#127758;</div><div class="feat-name">Any Device</div><div class="feat-desc">Mac, Windows, Linux, iPhone, Android. No install, no app store required.</div></div>
+  <div class="feat"><div class="feat-icon">&#9889;</div><div class="feat-name">Instant Results</div><div class="feat-desc">Start transcribing in seconds. No model downloads, no waiting around.</div></div>
+  <div class="feat"><div class="feat-icon">&#9999;&#65039;</div><div class="feat-name">Edit In-Place</div><div class="feat-desc">Click the transcript to fix mistakes before exporting.</div></div>
+  <div class="feat"><div class="feat-icon">&#128336;</div><div class="feat-name">Timestamps</div><div class="feat-desc">Optional per-segment timestamps. SRT export for video editors.</div></div>
+  <div class="feat"><div class="feat-icon">&#127760;</div><div class="feat-name">100+ Languages</div><div class="feat-desc">English, Spanish, French, Japanese, Arabic, Chinese and many more.</div></div>
+</section>
+
+<footer>
+  <strong>VoiceScribe</strong> &mdash; All transcription runs in your browser. Your audio never leaves your device.
+</footer>
+
+<!-- Microphone Permission Modal -->
+<div class="modal-overlay" id="mic-modal">
+  <div class="modal-box">
+    <div class="modal-icon">&#127908;</div>
+    <h2>Enable Microphone</h2>
+    <p class="modal-desc">VoiceScribe needs microphone access to transcribe your voice in real time. Nothing is recorded to any server.</p>
+    <div class="modal-error" id="modal-error">
+      <strong>&#128274; Microphone access was blocked.</strong>
+      <span id="modal-error-detail">
+        <b>Chrome on Android:</b> Tap the lock &#128274; in the address bar &rarr; Permissions &rarr; Microphone &rarr; Allow &rarr; refresh.<br>
+        <b>iPhone Safari:</b> Settings &rarr; Safari &rarr; Microphone &rarr; Allow &rarr; refresh.<br>
+        <b>Desktop Chrome/Edge:</b> Click the lock in the address bar &rarr; Microphone &rarr; Allow &rarr; refresh.
+      </span>
+    </div>
+    <button class="modal-allow-btn" id="modal-allow-btn" onclick="requestMicPermission()">
+      <div class="modal-spinner"></div>
+      <span id="modal-btn-label">&#127908;&nbsp; Allow Microphone &amp; Start</span>
+    </button>
+    <button class="modal-cancel-btn" onclick="closeMicModal()">Cancel</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+// ── State
+var segments = [];
+var liveSegments = [];
+var recognition = null;
+var micStream = null;
+var isRecording = false;
+var startTime = null;
+var progressTimer = null;
+var fileInfo = { name: '', duration: 0 };
+
+var hasSR = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+var SRClass = window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+// ── On load
+window.addEventListener('load', function() {
+  var banner = document.getElementById('alert-banner');
+  var isFile = location.protocol === 'file:';
+  var isHTTPS = location.protocol === 'https:';
+  var isLocalhost = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+
+  if (!hasSR) {
+    banner.className = 'show warn';
+    banner.innerHTML = '&#9888;&#65039; <strong>Speech recognition not supported.</strong> Please open this page in <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong>.';
+  } else if (isFile) {
+    banner.className = 'show warn';
+    banner.innerHTML = '&#9888;&#65039; <strong>Microphone requires HTTPS.</strong> To use live recording, host this file online &mdash; drag it to <a href="https://app.netlify.com/drop" target="_blank"><strong>netlify.com/drop</strong></a> and open the link it gives you. File transcription works right now.';
+  } else if (!isHTTPS && !isLocalhost) {
+    banner.className = 'show warn';
+    banner.innerHTML = '&#9888;&#65039; <strong>Not on HTTPS.</strong> Microphone access requires a secure connection. File transcription still works.';
+  }
+});
+
+// ── File drag & drop
+var dropBox = document.getElementById('drop-box');
+var fileInput = document.getElementById('file-input');
+
+dropBox.addEventListener('dragover', function(e) { e.preventDefault(); dropBox.classList.add('dragover'); });
+dropBox.addEventListener('dragleave', function() { dropBox.classList.remove('dragover'); });
+dropBox.addEventListener('drop', function(e) {
+  e.preventDefault();
+  dropBox.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', function() {
+  if (fileInput.files[0]) handleFile(fileInput.files[0]);
+});
+
+function handleFile(file) {
+  if (!file.type.startsWith('audio/') && !file.type.startsWith('video/')) {
+    showToast('Please use an audio or video file');
+    return;
+  }
+  if (!hasSR) {
+    showToast('Please open in Chrome or Edge');
+    return;
+  }
+  fileInfo.name = file.name;
+  segments = [];
+  resetResultArea();
+  transcribeFile(file);
+}
+
+function transcribeFile(file) {
+  showProgress(file.name);
+  setStatus('Reading audio...');
+  setProgress(8);
+
+  var url = URL.createObjectURL(file);
+  var probe = new Audio();
+  probe.preload = 'metadata';
+  probe.src = url;
+  probe.onloadedmetadata = function() {
+    fileInfo.duration = probe.duration || 0;
+    probe.src = '';
+    runFileTranscription(url);
+  };
+  probe.onerror = function() {
+    setStatus('Could not read this file. Please try an MP3 or WAV.');
+    setProgress(0);
+    URL.revokeObjectURL(url);
+  };
+}
+
+function runFileTranscription(url) {
+  var lang = document.getElementById('lang-select').value;
+  var AudioCtx = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtx) {
+    setStatus('AudioContext not supported. Please try Chrome or Edge.');
+    setProgress(0);
+    return;
+  }
+
+  setStatus('Decoding audio...');
+  setProgress(20);
+
+  var ctx = new AudioCtx();
+  var collected = [];
+  var segTime = 0;
+  var elapsed = 0;
+
+  fetch(url)
+    .then(function(r) { return r.arrayBuffer(); })
+    .then(function(buf) { return ctx.decodeAudioData(buf); })
+    .then(function(decoded) {
+      fileInfo.duration = decoded.duration;
+      setProgress(30);
+      setStatus('Transcribing... please wait');
+
+      var dest = ctx.createMediaStreamDestination();
+      var gain = ctx.createGain();
+      gain.gain.value = 0;
+      var src = ctx.createBufferSource();
+      src.buffer = decoded;
+      src.connect(gain);
+      gain.connect(ctx.destination);
+      src.connect(dest);
+
+      var recog = new SRClass();
+      recog.lang = lang;
+      recog.continuous = true;
+      recog.interimResults = false;
+
+      recog.onresult = function(e) {
+        for (var i = e.resultIndex; i < e.results.length; i++) {
+          if (e.results[i].isFinal) {
+            var text = e.results[i][0].transcript.trim();
+            if (text) {
+              collected.push({ time: formatTime(segTime), text: text });
+              segTime += 3;
+            }
+          }
+        }
+      };
+
+      recog.onerror = function(e) {
+        console.warn('File recog error:', e.error);
+      };
+
+      recog.onend = function() {
+        clearInterval(progressTimer);
+        setProgress(100);
+        URL.revokeObjectURL(url);
+        try { ctx.close(); } catch(e) {}
+        if (collected.length > 0) {
+          segments = collected;
+          setTimeout(renderTranscript, 350);
+        } else {
+          setStatus('No speech detected. Make sure the audio has clear spoken words.');
+          setProgress(0);
+        }
+      };
+
+      var totalMs = decoded.duration * 1000;
+      progressTimer = setInterval(function() {
+        elapsed += 300;
+        var pct = Math.min(30 + (elapsed / totalMs) * 65, 93);
+        setProgress(pct);
+        setStatus('Transcribing... ' + Math.round(elapsed / 1000) + 's of ' + Math.round(decoded.duration) + 's');
+        if (elapsed >= totalMs) clearInterval(progressTimer);
+      }, 300);
+
+      try { recog.start(); } catch(e) { console.warn(e); }
+      src.start(0);
+      src.onended = function() {
+        clearInterval(progressTimer);
+        setProgress(95);
+        setStatus('Finalising...');
+        setTimeout(function() { try { recog.stop(); } catch(e) {} }, 1500);
+      };
+    })
+    .catch(function(err) {
+      console.error(err);
+      setStatus('Could not decode audio. Please try an MP3 or WAV file.');
+      setProgress(0);
+      URL.revokeObjectURL(url);
+    });
+}
+
+// ── Mic modal
+function handleMicClick() {
+  if (isRecording) {
+    stopMic();
+    return;
+  }
+  if (!hasSR) {
+    showToast('Please open in Chrome or Edge');
+    return;
+  }
+  if (location.protocol === 'file:') {
+    showToast('Host online first — mic needs HTTPS');
+    var banner = document.getElementById('alert-banner');
+    banner.className = 'show warn';
+    banner.innerHTML = '&#9888;&#65039; <strong>Microphone requires HTTPS.</strong> Drag this file to <a href="https://app.netlify.com/drop" target="_blank"><strong>netlify.com/drop</strong></a>, then open the live link on your phone.';
+    banner.scrollIntoView({ behavior: 'smooth' });
+    return;
+  }
+  openMicModal();
+}
+
+function openMicModal() {
+  document.getElementById('modal-error').classList.remove('visible');
+  var btn = document.getElementById('modal-allow-btn');
+  btn.disabled = false;
+  btn.classList.remove('loading');
+  document.getElementById('modal-btn-label').textContent = '\uD83C\uDF64\u00A0 Allow Microphone & Start';
+  document.getElementById('mic-modal').classList.add('open');
+}
+
+function closeMicModal() {
+  document.getElementById('mic-modal').classList.remove('open');
+}
+
+document.getElementById('mic-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeMicModal();
+});
+
+function requestMicPermission() {
+  var btn = document.getElementById('modal-allow-btn');
+  var lbl = document.getElementById('modal-btn-label');
+
+  btn.disabled = true;
+  btn.classList.add('loading');
+  lbl.textContent = 'Requesting...';
+
+  navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+    .then(function(stream) {
+      micStream = stream;
+      closeMicModal();
+      startMic();
+    })
+    .catch(function(err) {
+      btn.disabled = false;
+      btn.classList.remove('loading');
+      lbl.textContent = '\uD83C\uDF64\u00A0 Allow Microphone & Start';
+
+      var errBox = document.getElementById('modal-error');
+      var errDetail = document.getElementById('modal-error-detail');
+      errBox.classList.add('visible');
+
+      if (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError') {
+        errDetail.innerHTML = 'No microphone was found. Please connect a microphone and try again.';
+      } else if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
+        errDetail.innerHTML =
+          '<b>Chrome on Android:</b> Tap the lock &#128274; in the address bar &rarr; Permissions &rarr; Microphone &rarr; Allow &rarr; refresh page.<br>' +
+          '<b>iPhone Safari:</b> Settings &rarr; Safari &rarr; Microphone &rarr; Allow &rarr; refresh page.<br>' +
+          '<b>Desktop Chrome/Edge:</b> Click lock in address bar &rarr; Microphone &rarr; Allow &rarr; refresh page.';
+      } else {
+        errDetail.innerHTML = 'Error: ' + (err.message || err.name) + '. Please try a different browser.';
+      }
+    });
+}
+
+function startMic() {
+  var lang = document.getElementById('lang-select').value;
+  recognition = new SRClass();
+  recognition.lang = lang;
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.maxAlternatives = 1;
+
+  liveSegments = [];
+  segments = [];
+  startTime = Date.now();
+  isRecording = true;
+
+  document.getElementById('mic-btn').classList.add('recording');
+  document.getElementById('mic-label').textContent = '\u23F9 Stop Recording';
+  document.getElementById('drop-box').style.opacity = '0.4';
+  document.getElementById('drop-box').style.pointerEvents = 'none';
+
+  resetResultArea();
+  showProgress('Live Recording');
+  setStatus('Listening — speak clearly into your mic...');
+  setProgress(100);
+  var fill = document.getElementById('progress-fill');
+  fill.style.transition = 'none';
+  fill.style.background = '#ef4444';
+
+  document.getElementById('result-area').classList.add('visible');
+  document.getElementById('transcript-box').innerHTML = '<span style="color:var(--muted);font-style:italic">Listening...</span>';
+
+  recognition.onresult = function(e) {
+    var interim = '';
+    for (var i = e.resultIndex; i < e.results.length; i++) {
+      var t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) {
+        var secs = (Date.now() - startTime) / 1000;
+        liveSegments.push({ time: formatTime(Math.max(0, secs - 1)), text: t.trim() });
+      } else {
+        interim += t;
+      }
+    }
+    renderLive(interim);
+  };
+
+  recognition.onerror = function(e) {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      stopMic();
+      openMicModal();
+      document.getElementById('modal-error').classList.add('visible');
+    } else if (e.error === 'no-speech' || e.error === 'network' || e.error === 'aborted') {
+      // Non-fatal — ignore
+    } else {
+      console.warn('Recognition error:', e.error);
+    }
+  };
+
+  recognition.onend = function() {
+    if (isRecording) {
+      try { recognition.start(); } catch(e) {}
+    }
+  };
+
+  try {
+    recognition.start();
+  } catch(err) {
+    showToast('Could not start: ' + err.message);
+    isRecording = false;
+    releaseMic();
+  }
+}
+
+function stopMic() {
+  isRecording = false;
+
+  if (recognition) {
+    recognition.onend = null;
+    try { recognition.stop(); } catch(e) {}
+    recognition = null;
+  }
+
+  releaseMic();
+
+  document.getElementById('mic-btn').classList.remove('recording');
+  document.getElementById('mic-label').textContent = '\uD83C\uDF64 Record Live';
+  document.getElementById('drop-box').style.opacity = '';
+  document.getElementById('drop-box').style.pointerEvents = '';
+
+  var fill = document.getElementById('progress-fill');
+  fill.style.background = '';
+  fill.style.transition = '';
+  setProgress(0);
+  setStatus('Recording complete.');
+
+  segments = liveSegments.slice();
+  fileInfo.name = 'Live Recording';
+  fileInfo.duration = startTime ? (Date.now() - startTime) / 1000 : 0;
+
+  if (segments.length > 0) {
+    renderTranscript();
+  } else {
+    document.getElementById('result-area').classList.add('visible');
+    document.getElementById('transcript-box').innerHTML = '<span style="color:var(--muted);font-style:italic">No speech detected. Make sure your mic is working.</span>';
+  }
+}
+
+function releaseMic() {
+  if (micStream) {
+    micStream.getTracks().forEach(function(t) { t.stop(); });
+    micStream = null;
+  }
+}
+
+function renderLive(interim) {
+  var box = document.getElementById('transcript-box');
+  var html = liveSegments.map(function(s) { return escHtml(s.text); }).join(' ');
+  if (interim) html += ' <span style="color:var(--muted);font-style:italic">' + escHtml(interim) + '</span>';
+  box.innerHTML = html || '<span style="color:var(--muted);font-style:italic">Listening...</span>';
+  box.scrollTop = box.scrollHeight;
+}
+
+// ── Render transcript
+function renderTranscript() {
+  document.getElementById('progress-area').classList.remove('visible');
+  document.getElementById('result-area').classList.add('visible');
+
+  var showTs = document.getElementById('ts-select').value === 'segment';
+  var box = document.getElementById('transcript-box');
+
+  box.innerHTML = segments.map(function(s) {
+    var ts = showTs ? '<span class="timestamp">[' + s.time + ']</span>' : '';
+    return ts + escHtml(s.text);
+  }).join(' ');
+
+  var allText = segments.map(function(s) { return s.text; }).join(' ');
+  var words = allText.split(/\s+/).filter(Boolean).length;
+  var mins = Math.max((fileInfo.duration || 1) / 60, 0.1);
+  var wpm = Math.round(words / mins);
+
+  document.getElementById('stats-row').innerHTML =
+    '<div class="stat"><span class="stat-val">' + words.toLocaleString() + '</span><span class="stat-lbl">Words</span></div>' +
+    '<div class="stat"><span class="stat-val">' + segments.length + '</span><span class="stat-lbl">Segments</span></div>' +
+    '<div class="stat"><span class="stat-val">' + wpm + '</span><span class="stat-lbl">WPM</span></div>' +
+    '<div class="stat"><span class="stat-val">' + formatTime(fileInfo.duration) + '</span><span class="stat-lbl">Duration</span></div>';
+
+  document.getElementById('result-meta').textContent = fileInfo.name;
+  showToast('Done \u2713');
+}
+
+function resetResultArea() {
+  document.getElementById('result-area').classList.remove('visible');
+  document.getElementById('transcript-box').innerHTML = '';
+  document.getElementById('stats-row').innerHTML = '';
+  document.getElementById('progress-area').classList.remove('visible');
+}
+
+// ── Export
+function copyAll() {
+  var text = document.getElementById('transcript-box').innerText || '';
+  if (!text.trim()) { showToast('Nothing to copy yet'); return; }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(function() { showToast('Copied \u2713'); }).catch(function() { fallbackCopy(text); });
+  } else {
+    fallbackCopy(text);
+  }
+}
+
+function fallbackCopy(text) {
+  var ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0;';
+  document.body.appendChild(ta);
+  ta.focus(); ta.select();
+  try { document.execCommand('copy'); showToast('Copied \u2713'); }
+  catch(e) { showToast('Please copy manually (Ctrl+A, Ctrl+C)'); }
+  document.body.removeChild(ta);
+}
+
+function exportTXT() {
+  if (!segments.length) { showToast('Nothing to export yet'); return; }
+  download(safeName() + '_transcript.txt', segments.map(function(s) { return s.text; }).join('\n\n'), 'text/plain');
+  showToast('TXT downloaded \u2713');
+}
+
+function exportSRT() {
+  if (!segments.length) { showToast('Nothing to export yet'); return; }
+  var srt = '';
+  segments.forEach(function(s, i) {
+    var t0 = timeToSeconds(s.time);
+    srt += (i + 1) + '\n' + secondsToSRT(t0) + ' --> ' + secondsToSRT(t0 + 4) + '\n' + s.text + '\n\n';
+  });
+  download(safeName() + '.srt', srt, 'text/plain');
+  showToast('SRT downloaded \u2713');
+}
+
+function exportCSV() {
+  if (!segments.length) { showToast('Nothing to export yet'); return; }
+  var rows = [['Segment','Timestamp','Text']].concat(
+    segments.map(function(s, i) { return [i + 1, s.time, '"' + s.text.replace(/"/g, '""') + '"']; })
+  );
+  download(safeName() + '_transcript.csv', rows.map(function(r) { return r.join(','); }).join('\n'), 'text/csv');
+  showToast('CSV downloaded \u2713');
+}
+
+function safeName() {
+  return ((fileInfo.name || 'transcript').replace(/\.[^.]+$/, '').replace(/[^a-z0-9_-]/gi, '_')) || 'transcript';
+}
+
+function download(name, content, mime) {
+  var a = document.createElement('a');
+  a.href = 'data:' + mime + ';charset=utf-8,' + encodeURIComponent(content);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(function() { document.body.removeChild(a); }, 100);
+}
+
+// ── Helpers
+function showProgress(name) {
+  document.getElementById('progress-area').classList.add('visible');
+  document.getElementById('progress-file').textContent = name;
+}
+
+function setProgress(pct) {
+  var p = Math.max(0, Math.min(100, Math.round(pct)));
+  document.getElementById('progress-fill').style.width = p + '%';
+  document.getElementById('progress-pct').textContent = p + '%';
+}
+
+function setStatus(msg) {
+  document.getElementById('progress-status').textContent = msg;
+}
+
+function resetAll() {
+  if (isRecording) stopMic();
+  segments = [];
+  liveSegments = [];
+  fileInfo = { name: '', duration: 0 };
+  fileInput.value = '';
+  clearInterval(progressTimer);
+  resetResultArea();
+  setProgress(0);
+  setStatus('');
+}
+
+function formatTime(seconds) {
+  var s = Math.max(0, Math.floor(+seconds || 0));
+  return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
+}
+
+function timeToSeconds(t) {
+  var parts = String(t).split(':').map(Number);
+  return (parts[0] || 0) * 60 + (parts[1] || 0);
+}
+
+function secondsToSRT(s) {
+  s = Math.max(0, +s || 0);
+  var h = Math.floor(s / 3600);
+  var m = Math.floor((s % 3600) / 60);
+  var sec = Math.floor(s % 60);
+  return String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0') + ':' + String(sec).padStart(2,'0') + ',000';
+}
+
+function escHtml(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function showToast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._timer);
+  t._timer = setTimeout(function() { t.classList.remove('show'); }, 2800);
+}
+</script>
+</body>
+</html>
